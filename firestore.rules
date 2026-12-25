@@ -1,0 +1,498 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helper Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'raomujahid243@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeName', 'address', 'whatsappNumber', 'whatsappApiStatus']) &&
+        data.keys().hasOnly([
+          'storeName', 'address', 'whatsappNumber', 'whatsappUrl', 'email',
+          'businessHours', 'whatsappApiStatus', 'whatsappApiProvider',
+          'jazzcashApiStatus', 'easypaisaApiStatus',
+          'birthdayDiscountType', 'birthdayDiscountValue', 'birthdayMinOrder',
+          'birthdayMaxDiscount', 'birthdayExpiryDays', 'birthdayEnabled', 'updatedAt'
+        ]) &&
+        isValidString(data.storeName, 1, 100) &&
+        isValidString(data.address, 1, 240) &&
+        isValidString(data.whatsappNumber, 5, 32) &&
+        isValidOptionalString(data, 'whatsappUrl', 120) &&
+        isValidOptionalString(data, 'email', 120) &&
+        data.whatsappApiStatus in ['disconnected', 'pending_verification', 'configured'] &&
+        isValidOptionalString(data, 'whatsappApiProvider', 80) &&
+        (!('jazzcashApiStatus' in data) || data.jazzcashApiStatus in ['disconnected', 'pending_verification', 'configured']) &&
+        (!('easypaisaApiStatus' in data) || data.easypaisaApiStatus in ['disconnected', 'pending_verification', 'configured']) &&
+        (!('businessHours' in data) || (data.businessHours is list && data.businessHours.size() <= 7 && (data.businessHours.size() == 0 || data.businessHours[0] is map))) &&
+        (!('birthdayDiscountType' in data) || data.birthdayDiscountType in ['percentage', 'fixed']) &&
+        (!('birthdayDiscountValue' in data) || isValidNumber(data.birthdayDiscountValue, 0, 50000)) &&
+        (!('birthdayMinOrder' in data) || isValidNumber(data.birthdayMinOrder, 0, 500000)) &&
+        (!('birthdayMaxDiscount' in data) || isValidNumber(data.birthdayMaxDiscount, 0, 100000)) &&
+        (!('birthdayExpiryDays' in data) || isValidNumber(data.birthdayExpiryDays, 1, 365)) &&
+        (!('birthdayEnabled' in data) || data.birthdayEnabled is bool) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['slug', 'name', 'category', 'price', 'description', 'inStock']) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'category', 'price', 'compareAtPrice', 'description',
+          'imageUrl', 'stock', 'inStock', 'featured', 'specs', 'updatedAt'
+        ]) &&
+        isValidString(data.slug, 1, 80) && data.slug.matches('^[a-z0-9-]+$') &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.category, 1, 60) &&
+        isValidNumber(data.price, 0, 5000000) &&
+        (!('compareAtPrice' in data) || isValidNumber(data.compareAtPrice, 0, 5000000)) &&
+        isValidString(data.description, 1, 800) &&
+        isValidOptionalString(data, 'imageUrl', 300) &&
+        (!('stock' in data) || isValidNumber(data.stock, 0, 100000)) &&
+        data.inStock is bool &&
+        (!('featured' in data) || data.featured is bool) &&
+        (!('specs' in data) || (data.specs is list && data.specs.size() <= 8 && (data.specs.size() == 0 || data.specs[0] is string))) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['productId', 'userId', 'authorName', 'rating', 'comment', 'isIncentivized', 'createdAt']) &&
+        data.keys().hasOnly([
+          'productId', 'productName', 'userId', 'authorName', 'rating',
+          'comment', 'isIncentivized', 'disclosureText', 'createdAt'
+        ]) &&
+        isValidId(data.productId) &&
+        isValidOptionalString(data, 'productName', 120) &&
+        isValidId(data.userId) &&
+        isValidString(data.authorName, 1, 80) &&
+        isValidNumber(data.rating, 1, 5) &&
+        isValidString(data.comment, 5, 1000) &&
+        data.isIncentivized is bool &&
+        isValidOptionalString(data, 'disclosureText', 200) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLoyaltyTier(data) {
+      return data.keys().hasAll(['name', 'rank', 'minSpend', 'minOrders', 'pointsPer100Pkr', 'freeShippingThreshold']) &&
+        data.keys().hasOnly([
+          'name', 'rank', 'minSpend', 'minOrders', 'pointsPer100Pkr',
+          'freeShippingThreshold', 'birthdayDiscountPct', 'specialVoucherNote', 'perks', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 1, 60) &&
+        isValidNumber(data.rank, 1, 10) &&
+        isValidNumber(data.minSpend, 0, 10000000) &&
+        isValidNumber(data.minOrders, 0, 10000) &&
+        isValidNumber(data.pointsPer100Pkr, 0, 100) &&
+        isValidNumber(data.freeShippingThreshold, 0, 500000) &&
+        (!('birthdayDiscountPct' in data) || isValidNumber(data.birthdayDiscountPct, 0, 100)) &&
+        isValidOptionalString(data, 'specialVoucherNote', 180) &&
+        (!('perks' in data) || (data.perks is list && data.perks.size() <= 8 && (data.perks.size() == 0 || data.perks[0] is string))) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidPlatformReward(data) {
+      return data.keys().hasAll(['platform', 'label', 'discountType', 'discountValue', 'minOrderAmount', 'expiryDays', 'isActive']) &&
+        data.keys().hasOnly([
+          'platform', 'label', 'discountType', 'discountValue', 'minOrderAmount',
+          'maxDiscount', 'expiryDays', 'pointsReward', 'cooldownDays',
+          'disclosureRequired', 'instructions', 'isActive', 'updatedAt'
+        ]) &&
+        data.platform in ['facebook', 'instagram', 'tiktok', 'whatsapp_status', 'review', 'ugc_media'] &&
+        isValidString(data.label, 1, 80) &&
+        data.discountType in ['percentage', 'fixed'] &&
+        isValidNumber(data.discountValue, 0, 50000) &&
+        isValidNumber(data.minOrderAmount, 0, 500000) &&
+        (!('maxDiscount' in data) || isValidNumber(data.maxDiscount, 0, 100000)) &&
+        isValidNumber(data.expiryDays, 1, 365) &&
+        (!('pointsReward' in data) || isValidNumber(data.pointsReward, 0, 50000)) &&
+        (!('cooldownDays' in data) || isValidNumber(data.cooldownDays, 0, 365)) &&
+        (!('disclosureRequired' in data) || data.disclosureRequired is bool) &&
+        isValidOptionalString(data, 'instructions', 400) &&
+        data.isActive is bool &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'loyaltyPoints', 'totalSpend',
+          'orderCount', 'tierId', 'referralCode', 'referralCount',
+          'shareCount', 'lastBirthdayVoucherYear', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'birthday',
+          'loyaltyPoints', 'totalSpend', 'orderCount', 'tierId',
+          'referralCode', 'referredByCode', 'referralCount', 'shareCount',
+          'lastBirthdayVoucherYear', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 100) &&
+        isValidString(data.email, 3, 120) &&
+        isValidOptionalString(data, 'phone', 32) &&
+        isValidOptionalString(data, 'birthday', 10) &&
+        isValidNumber(data.loyaltyPoints, 0, 10000000) &&
+        isValidNumber(data.totalSpend, 0, 100000000) &&
+        isValidNumber(data.orderCount, 0, 100000) &&
+        isValidString(data.tierId, 1, 64) &&
+        isValidString(data.referralCode, 4, 32) && data.referralCode.matches('^[A-Z0-9-]+$') &&
+        isValidOptionalString(data, 'referredByCode', 32) &&
+        isValidNumber(data.referralCount, 0, 100000) &&
+        isValidNumber(data.shareCount, 0, 100000) &&
+        isValidNumber(data.lastBirthdayVoucherYear, 0, 2100) &&
+        isValidTimestamp(data.createdAt) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+          'code', 'title', 'type', 'discountType', 'discountValue',
+          'minOrderAmount', 'maxDiscount', 'usageLimit', 'usedCount',
+          'totalDiscountCost', 'assignedUserId', 'expiresAt', 'isActive', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'title', 'type', 'discountType', 'discountValue',
+          'minOrderAmount', 'maxDiscount', 'eligibleCategories',
+          'usageLimit', 'usedCount', 'totalDiscountCost',
+          'assignedUserId', 'assignedUserEmail', 'expiresAt',
+          'isActive', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.code, 3, 40) && data.code.matches('^[A-Z0-9-]+$') &&
+        isValidString(data.title, 1, 120) &&
+        data.type in ['birthday', 'first_order', 'repeat_order', 'vip', 'festival', 'milestone', 'referral', 'appreciation', 'social_reward'] &&
+        data.discountType in ['percentage', 'fixed'] &&
+        isValidNumber(data.discountValue, 1, 100000) &&
+        isValidNumber(data.minOrderAmount, 0, 1000000) &&
+        isValidNumber(data.maxDiscount, 0, 200000) &&
+        (!('eligibleCategories' in data) || (data.eligibleCategories is list && data.eligibleCategories.size() <= 10 && (data.eligibleCategories.size() == 0 || data.eligibleCategories[0] is string))) &&
+        isValidNumber(data.usageLimit, 1, 100000) &&
+        isValidNumber(data.usedCount, 0, 100000) &&
+        isValidNumber(data.totalDiscountCost, 0, 100000000) &&
+        data.assignedUserId is string && data.assignedUserId.size() <= 128 &&
+        isValidOptionalString(data, 'assignedUserEmail', 120) &&
+        isValidString(data.expiresAt, 4, 40) &&
+        data.isActive is bool &&
+        isValidOptionalString(data, 'description', 300) &&
+        isValidTimestamp(data.createdAt) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt));
+    }
+
+    function isValidSocialSubmission(data) {
+      return data.keys().hasAll(['referenceId', 'userId', 'userName', 'platform', 'claimKey', 'disclosureAccepted', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'referenceId', 'userId', 'userName', 'userEmail', 'platform',
+          'productId', 'productName', 'postUrl', 'proofNote', 'claimKey',
+          'disclosureAccepted', 'mediaConsentAccepted', 'status',
+          'adminNote', 'issuedVoucherCode', 'createdAt', 'reviewedAt'
+        ]) &&
+        isValidString(data.referenceId, 6, 40) && data.referenceId.matches('^SMR-[A-Z0-9-]+$') &&
+        isValidId(data.userId) &&
+        isValidString(data.userName, 1, 100) &&
+        isValidOptionalString(data, 'userEmail', 120) &&
+        data.platform in ['facebook', 'instagram', 'tiktok', 'whatsapp_status', 'review', 'ugc_media'] &&
+        isValidOptionalString(data, 'productId', 128) &&
+        isValidOptionalString(data, 'productName', 120) &&
+        isValidOptionalString(data, 'postUrl', 400) &&
+        isValidOptionalString(data, 'proofNote', 600) &&
+        isValidString(data.claimKey, 5, 180) &&
+        data.disclosureAccepted is bool &&
+        (!('mediaConsentAccepted' in data) || data.mediaConsentAccepted is bool) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        isValidOptionalString(data, 'adminNote', 300) &&
+        isValidOptionalString(data, 'issuedVoucherCode', 40) &&
+        isValidTimestamp(data.createdAt) &&
+        (!('reviewedAt' in data) || isValidTimestamp(data.reviewedAt));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderNumber', 'userId', 'customerName', 'customerPhone', 'shippingAddress', 'items', 'subtotal', 'shippingFee', 'discountAmount', 'total', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'orderNumber', 'userId', 'customerName', 'customerPhone', 'shippingAddress',
+          'items', 'subtotal', 'shippingFee', 'voucherCode', 'discountAmount',
+          'total', 'pointsEarned', 'paymentMethod', 'paymentStatus', 'status', 'createdAt'
+        ]) &&
+        isValidString(data.orderNumber, 4, 40) &&
+        isValidId(data.userId) &&
+        isValidString(data.customerName, 1, 100) &&
+        isValidString(data.customerPhone, 5, 32) &&
+        isValidString(data.shippingAddress, 5, 300) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 && data.items[0] is map &&
+        isValidNumber(data.subtotal, 0, 50000000) &&
+        isValidNumber(data.shippingFee, 0, 50000) &&
+        isValidOptionalString(data, 'voucherCode', 40) &&
+        isValidNumber(data.discountAmount, 0, 5000000) &&
+        isValidNumber(data.total, 0, 50000000) &&
+        (!('pointsEarned' in data) || isValidNumber(data.pointsEarned, 0, 100000)) &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['cod', 'bank_transfer']) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['cod_pending', 'awaiting_verification', 'unpaid']) &&
+        data.status in ['confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRewardHistory(data) {
+      return data.keys().hasAll(['userId', 'type', 'title', 'pointsDelta', 'discountAmount', 'createdAt']) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'type', 'title', 'description',
+          'voucherCode', 'pointsDelta', 'discountAmount', 'createdAt'
+        ]) &&
+        isValidId(data.userId) &&
+        isValidOptionalString(data, 'userName', 100) &&
+        data.type in ['voucher_issued', 'voucher_used', 'social_approved', 'birthday_gift', 'order_points', 'referral_reward', 'milestone_reward', 'admin_adjustment'] &&
+        isValidString(data.title, 1, 140) &&
+        isValidOptionalString(data, 'description', 300) &&
+        isValidOptionalString(data, 'voucherCode', 40) &&
+        isValidNumber(data.pointsDelta, -100000, 100000) &&
+        isValidNumber(data.discountAmount, 0, 1000000) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'phone', 'topic', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'phone', 'topic', 'orderNumber', 'message', 'status', 'createdAt']) &&
+        isValidString(data.name, 1, 100) &&
+        isValidOptionalString(data, 'email', 120) &&
+        isValidString(data.phone, 5, 32) &&
+        data.topic in ['general', 'order_support', 'complaint', 'rewards', 'wholesale'] &&
+        isValidOptionalString(data, 'orderNumber', 40) &&
+        isValidString(data.message, 5, 1500) &&
+        data.status in ['open', 'in_progress', 'resolved'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // 4. Collection Rules
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isValidProduct(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isVerified() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'inStock', 'updatedAt']) &&
+          incoming().stock >= 0 &&
+          incoming().stock < existing().stock &&
+          (existing().stock - incoming().stock) <= 100 &&
+          incoming().inStock == (incoming().stock > 0))
+      );
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isVerified() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isAdmin() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(reviewId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+    }
+
+    match /loyaltyTiers/{tierId} {
+      allow get: if isValidId(tierId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(tierId) && isValidLoyaltyTier(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(tierId);
+    }
+
+    match /platformRewards/{platformId} {
+      allow get: if isValidId(platformId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(platformId) && isValidPlatformReward(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(platformId);
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().loyaltyPoints == 0 &&
+        incoming().totalSpend == 0 &&
+        incoming().orderCount == 0 &&
+        incoming().referralCount == 0 &&
+        incoming().shareCount == 0 &&
+        incoming().lastBirthdayVoucherYear == 0 &&
+        incoming().tierId == 'new_customer' &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming()) && (
+        (isAdmin() && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt) ||
+        (request.auth.uid == userId &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().referralCode == existing().referralCode &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'birthday', 'referredByCode', 'updatedAt']) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['totalSpend', 'orderCount', 'loyaltyPoints', 'tierId', 'updatedAt']) &&
+              incoming().orderCount == existing().orderCount + 1 &&
+              incoming().totalSpend >= existing().totalSpend &&
+              incoming().totalSpend <= existing().totalSpend + 500000 &&
+              incoming().loyaltyPoints >= existing().loyaltyPoints &&
+              incoming().loyaltyPoints <= existing().loyaltyPoints + 25000) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['lastBirthdayVoucherYear', 'updatedAt']) &&
+              incoming().lastBirthdayVoucherYear > existing().lastBirthdayVoucherYear &&
+              incoming().lastBirthdayVoucherYear <= 2100)
+          ))
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /vouchers/{voucherId} {
+      allow get: if isValidId(voucherId) && (
+        resource == null ||
+        isAdmin() ||
+        existing().assignedUserId == '' ||
+        (isVerified() && existing().assignedUserId == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        resource.data.assignedUserId == '' ||
+        (isVerified() && resource.data.assignedUserId == request.auth.uid);
+      allow create: if isVerified() && isValidId(voucherId) && isValidVoucher(incoming()) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (incoming().assignedUserId == request.auth.uid &&
+            incoming().type in ['birthday', 'first_order'] &&
+            incoming().usageLimit == 1 &&
+            incoming().usedCount == 0 &&
+            incoming().totalDiscountCost == 0 &&
+            incoming().maxDiscount <= 5000 &&
+            (
+              (incoming().discountType == 'percentage' && incoming().discountValue <= 50) ||
+              (incoming().discountType == 'fixed' && incoming().discountValue <= 5000)
+            ))
+        );
+      allow update: if isVerified() && isValidId(voucherId) && isValidVoucher(incoming()) && (
+        (isAdmin() && incoming().createdAt == existing().createdAt && incoming().code == existing().code) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'totalDiscountCost', 'updatedAt']) &&
+          incoming().usedCount == existing().usedCount + 1 &&
+          existing().usedCount < existing().usageLimit &&
+          incoming().totalDiscountCost >= existing().totalDiscountCost &&
+          incoming().totalDiscountCost <= existing().totalDiscountCost + 50000 &&
+          existing().isActive == true &&
+          (existing().assignedUserId == '' || existing().assignedUserId == request.auth.uid) &&
+          incoming().updatedAt == request.time)
+      );
+      allow delete: if isAdmin() && isValidId(voucherId);
+    }
+
+    match /socialSubmissions/{submissionId} {
+      allow get: if isVerified() && isValidId(submissionId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(submissionId) && isValidSocialSubmission(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().disclosureAccepted == true &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(submissionId) && isValidSocialSubmission(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().referenceId == existing().referenceId &&
+        incoming().claimKey == existing().claimKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'issuedVoucherCode', 'reviewedAt']) &&
+        incoming().reviewedAt == request.time;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isVerified() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'confirmed' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /rewardHistory/{entryId} {
+      allow get: if isVerified() && isValidId(entryId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(entryId) && isValidRewardHistory(incoming()) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (incoming().userId == request.auth.uid &&
+            incoming().type in ['voucher_used', 'birthday_gift', 'order_points', 'voucher_issued'] &&
+            incoming().pointsDelta <= 25000 &&
+            incoming().discountAmount <= 50000)
+        );
+      allow update, delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /contactMessages/{messageId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

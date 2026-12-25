@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Configurable store hours, contact metadata, WhatsApp Business API connection state, and birthday reward rules.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 240 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "whatsappUrl": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 120 },
+        "businessHours": { "type": "array", "description": "Up to 7 daily schedule entries" },
+        "whatsappApiStatus": { "type": "string", "enum": ["disconnected", "pending_verification", "configured"] },
+        "whatsappApiProvider": { "type": "string", "maxLength": 80 },
+        "jazzcashApiStatus": { "type": "string", "enum": ["disconnected", "pending_verification", "configured"] },
+        "easypaisaApiStatus": { "type": "string", "enum": ["disconnected", "pending_verification", "configured"] },
+        "birthdayDiscountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "birthdayDiscountValue": { "type": "number" },
+        "birthdayMinOrder": { "type": "number" },
+        "birthdayMaxDiscount": { "type": "number" },
+        "birthdayExpiryDays": { "type": "number" },
+        "birthdayEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["storeName", "address", "whatsappNumber", "whatsappApiStatus"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product sold on SAHULATMART.pk.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "description": { "type": "string", "maxLength": 800 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "stock": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "specs": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "category", "price", "description", "inStock"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Honest customer product review (positive or negative allowed equally; incentivized disclosure supported).",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 120 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "isIncentivized": { "type": "boolean" },
+        "disclosureText": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "authorName", "rating", "comment", "isIncentivized", "createdAt"]
+    },
+    "LoyaltyTier": {
+      "title": "LoyaltyTier",
+      "description": "Configurable customer loyalty tier definition.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 60 },
+        "rank": { "type": "number" },
+        "minSpend": { "type": "number" },
+        "minOrders": { "type": "number" },
+        "pointsPer100Pkr": { "type": "number" },
+        "freeShippingThreshold": { "type": "number" },
+        "birthdayDiscountPct": { "type": "number" },
+        "specialVoucherNote": { "type": "string", "maxLength": 180 },
+        "perks": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "rank", "minSpend", "minOrders", "pointsPer100Pkr", "freeShippingThreshold"]
+    },
+    "PlatformRewardRule": {
+      "title": "PlatformRewardRule",
+      "description": "Admin-configurable social media sharing or review reward rule.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["facebook", "instagram", "tiktok", "whatsapp_status", "review", "ugc_media"] },
+        "label": { "type": "string", "maxLength": 80 },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "expiryDays": { "type": "number" },
+        "pointsReward": { "type": "number" },
+        "cooldownDays": { "type": "number" },
+        "disclosureRequired": { "type": "boolean" },
+        "instructions": { "type": "string", "maxLength": 400 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "label", "discountType", "discountValue", "minOrderAmount", "expiryDays", "isActive"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile containing PII and loyalty metrics. Restricted to owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "birthday": { "type": "string", "maxLength": 10 },
+        "loyaltyPoints": { "type": "number" },
+        "totalSpend": { "type": "number" },
+        "orderCount": { "type": "number" },
+        "tierId": { "type": "string", "maxLength": 64 },
+        "referralCode": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "referredByCode": { "type": "string", "maxLength": 32 },
+        "referralCount": { "type": "number" },
+        "shareCount": { "type": "number" },
+        "lastBirthdayVoucherYear": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "loyaltyPoints", "totalSpend", "orderCount", "tierId", "referralCode", "createdAt"]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Discount voucher issued automatically or by admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 40, "pattern": "^[A-Z0-9-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["birthday", "first_order", "repeat_order", "vip", "festival", "milestone", "referral", "appreciation", "social_reward"] },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "eligibleCategories": { "type": "array" },
+        "usageLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "totalDiscountCost": { "type": "number" },
+        "assignedUserId": { "type": "string", "maxLength": 128 },
+        "assignedUserEmail": { "type": "string", "maxLength": 120 },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "type", "discountType", "discountValue", "minOrderAmount", "maxDiscount", "usageLimit", "usedCount", "assignedUserId", "expiresAt", "isActive", "createdAt"]
+    },
+    "SocialSubmission": {
+      "title": "SocialSubmission",
+      "description": "Customer social media share or honest review reward claim.",
+      "type": "object",
+      "properties": {
+        "referenceId": { "type": "string", "maxLength": 40, "pattern": "^SMR-[A-Z0-9-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 120 },
+        "platform": { "type": "string", "enum": ["facebook", "instagram", "tiktok", "whatsapp_status", "review", "ugc_media"] },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 120 },
+        "postUrl": { "type": "string", "maxLength": 400 },
+        "proofNote": { "type": "string", "maxLength": 600 },
+        "claimKey": { "type": "string", "maxLength": 180 },
+        "disclosureAccepted": { "type": "boolean" },
+        "mediaConsentAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "issuedVoucherCode": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceId", "userId", "userName", "platform", "claimKey", "disclosureAccepted", "status", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order record.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "shippingAddress": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "pointsEarned": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod", "bank_transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["cod_pending", "awaiting_verification", "unpaid"] },
+        "status": { "type": "string", "enum": ["confirmed", "processing", "shipped", "delivered", "cancelled", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "userId", "customerName", "customerPhone", "shippingAddress", "items", "subtotal", "shippingFee", "discountAmount", "total", "status", "createdAt"]
+    },
+    "RewardHistoryEntry": {
+      "title": "RewardHistoryEntry",
+      "description": "Immutable audit entry of points earned, vouchers issued, or vouchers redeemed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["voucher_issued", "voucher_used", "social_approved", "birthday_gift", "order_points", "referral_reward", "milestone_reward", "admin_adjustment"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 300 },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "pointsDelta": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "pointsDelta", "discountAmount", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Customer contact enquiry, support request, or complaint submitted on Contact Us page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "topic": { "type": "string", "enum": ["general", "order_support", "complaint", "rewards", "wholesale"] },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "topic", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trusted admin UID registry used by RBAC security rules."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Store contact info, configurable business hours, WhatsApp API status, and birthday rules."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront product catalog."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Honest customer reviews allowing positive and negative feedback equally."
+    },
+    "/loyaltyTiers/{tierId}": {
+      "schema": { "$ref": "#/entities/LoyaltyTier" },
+      "description": "5 configurable customer loyalty levels."
+    },
+    "/platformRewards/{platformId}": {
+      "schema": { "$ref": "#/entities/PlatformRewardRule" },
+      "description": "Admin-configurable social sharing & review reward rules."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profiles with PII and loyalty totals."
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Public and user-assigned discount vouchers."
+    },
+    "/socialSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/SocialSubmission" },
+      "description": "Social media share and honest review claims awaiting admin approval."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders placed through storefront checkout."
+    },
+    "/rewardHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/RewardHistoryEntry" },
+      "description": "Audit log of issued vouchers, redemptions, and loyalty points."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Customer enquiries and complaints from the Contact Us page."
+    }
+  }
+}

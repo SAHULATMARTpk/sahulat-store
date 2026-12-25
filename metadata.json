@@ -1,0 +1,6 @@
+{
+  "name": "SAHULATMART.pk",
+  "description": "SAHULATMART.pk online store featuring automated discount vouchers, social media sharing rewards, a 5-tier loyalty program, WhatsApp support, Multan store locator, and admin reward management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
